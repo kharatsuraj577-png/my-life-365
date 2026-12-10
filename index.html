@@ -1,316 +1,51 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="mr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#101827">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b35"><meta name="description" content="MY LIFE 365 - Attendance, income, expenses and daily life tracker">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
 <title>MY LIFE 365</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#0c1220;color:#fff;font-family:Arial,sans-serif}
-header{padding:24px 18px;background:linear-gradient(135deg,#172b49,#101827)}
-header h1{margin:0;color:#e8c46a;font-size:26px}
-header p{color:#b8c4d9;font-size:12px}
-main{padding:16px;padding-bottom:85px}
-h2{font-size:19px}
-.card{background:#172337;border:1px solid #263a56;border-radius:15px;padding:15px;margin:12px 0}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:#1b2a41;padding:15px;border-radius:13px}
-.stat small{color:#a9b9d0}
-.stat strong{display:block;font-size:21px;margin-top:8px;color:#e8c46a}
-button{background:#e8c46a;color:#101827;border:0;padding:12px;border-radius:9px;font-weight:bold;cursor:pointer}
-button.secondary{background:#263c5a;color:white}
-button.danger{background:#8e3445;color:white}
-input,textarea,select{width:100%;padding:12px;margin:7px 0;background:#0e1929;color:white;border:1px solid #344963;border-radius:9px;font-size:15px}
-textarea{min-height:85px}
-.item{background:#21324a;padding:12px;border-radius:10px;margin:8px 0;overflow-wrap:anywhere}
-nav{position:fixed;bottom:0;left:0;right:0;background:#111e31;display:flex;justify-content:space-around;padding:12px 3px;border-top:1px solid #344963}
-nav button{background:transparent;color:#b9c8dd;padding:7px 3px;font-size:11px}
-nav button.active{color:#e8c46a}
-.hidden{display:none}
-h3{color:#e8c46a}
-label{font-size:13px;color:#b9c8dd}
-</style>
 </head>
 <body>
-
-<header>
-<h1>MY LIFE 365 ✨</h1>
-<p>YOUR LIFE. YOUR RECORDS. YOUR CONTROL.</p>
-<div id="today"></div>
-</header>
-
+<header><div class="brand">MY LIFE <span>365</span></div><div id="userLabel" class="muted"></div></header>
 <main>
-<section id="home">
-<h2>Welcome to your life ❤️</h2>
-<div class="grid">
-<div class="stat"><small>Total Income</small><strong id="incomeTotal">₹0</strong></div>
-<div class="stat"><small>Total Expenses</small><strong id="expenseTotal">₹0</strong></div>
-<div class="stat"><small>Balance</small><strong id="balance">₹0</strong></div>
-<div class="stat"><small>Travel Records</small><strong id="travelTotal">0</strong></div>
-</div>
-<div class="card">
-<h3>Today's Attendance</h3>
-<div id="todayAttendance">Not marked</div>
-<button onclick="markAttendance()">Mark Present</button>
-</div>
-<div class="card">
-<h3>Quick Access</h3>
-<div class="grid">
-<button onclick="show('attendance')">Attendance</button>
-<button onclick="show('money')">My Money</button>
-<button onclick="show('travel')">Travel</button>
-<button onclick="show('diary')">My Diary</button>
-<button onclick="show('goals')">My Goals</button>
-<button onclick="show('reports')">Reports</button>
-</div>
-</div>
+<section id="authView" class="panel">
+<h1>Welcome to MY LIFE 365</h1><p class="muted">तुमच्या रोजच्या कामाचा आणि पैशांचा हिशोब एकाच ठिकाणी.</p>
+<label>Email<input id="email" type="email" autocomplete="email" placeholder="name@example.com"></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" placeholder="किमान 6 अक्षरे"></label>
+<div class="actions"><button id="loginBtn">Login</button><button id="signupBtn" class="secondary">Create account</button></div>
+<p id="authMsg" class="msg" role="status"></p>
 </section>
-
-<section id="attendance" class="hidden">
-<h2>📅 Attendance</h2>
-<div class="card">
-<label>Select Date</label>
-<input type="date" id="attDate">
-<button onclick="saveAttendance()">Save Attendance</button>
+<section id="appView" hidden>
+<div class="topline"><div><h1>My Dashboard</h1><p id="todayText" class="muted"></p></div><button id="logoutBtn" class="secondary small">Logout</button></div>
+<div class="stats">
+<div class="stat"><small>Income</small><strong id="incomeTotal">₹0</strong></div>
+<div class="stat"><small>Expense</small><strong id="expenseTotal">₹0</strong></div>
+<div class="stat"><small>Balance</small><strong id="balanceTotal">₹0</strong></div>
 </div>
-<div id="attendanceList"></div>
+<nav id="tabs">
+<button data-tab="attendance" class="active">Attendance</button><button data-tab="money">Income / Expense</button><button data-tab="work">Work Notes</button><button data-tab="outing">Outing</button><button data-tab="history">History</button>
+</nav>
+<section id="attendance" class="panel tab">
+<h2>Attendance</h2><label>Date<input id="attDate" type="date"></label>
+<div class="actions"><button id="presentBtn">Present</button><button id="absentBtn" class="danger">Absent</button></div>
+<p id="attMsg" class="msg"></p>
 </section>
-
-<section id="money" class="hidden">
-<h2>💰 Income & Expenses</h2>
-<div class="card">
-<label>Transaction Type</label>
-<select id="moneyType">
-<option value="income">Income</option>
-<option value="expense">Expense</option>
-</select>
-<label>Amount (₹)</label>
-<input type="number" id="moneyAmount" placeholder="Enter amount">
-<label>Description</label>
-<input id="moneyNote" placeholder="Salary, shopping, etc.">
-<label>Date</label>
-<input type="date" id="moneyDate">
-<button onclick="addMoney()">Save Transaction</button>
-</div>
-<div id="moneyList"></div>
+<section id="money" class="panel tab" hidden>
+<h2>Income / Expense</h2><label>Type<select id="moneyType"><option value="income">Income</option><option value="expense">Expense</option></select></label>
+<label>Amount (₹)<input id="moneyAmount" type="number" min="1" step="0.01" placeholder="उदा. 500"></label>
+<label>Details<input id="moneyNote" maxlength="120" placeholder="कशासाठी?"></label>
+<label>Date<input id="moneyDate" type="date"></label><button id="saveMoney">Save record</button><p id="moneyMsg" class="msg"></p>
 </section>
-
-<section id="travel" class="hidden">
-<h2>🚗 Travel Records</h2>
-<div class="card">
-<label>Place</label>
-<input id="place" placeholder="Where did you go?">
-<label>Date</label>
-<input type="date" id="travelDate">
-<label>Travel Expense (₹)</label>
-<input type="number" id="travelCost" placeholder="Amount">
-<label>Notes</label>
-<textarea id="travelNote" placeholder="Your travel memories..."></textarea>
-<button onclick="addTravel()">Save Travel</button>
-</div>
-<div id="travelList"></div>
+<section id="work" class="panel tab" hidden>
+<h2>Work Notes</h2><label>Date<input id="workDate" type="date"></label><label>Work details<textarea id="workText" rows="4" placeholder="आज काय काम केलं?"></textarea></label><button id="saveWork">Save work note</button><p id="workMsg" class="msg"></p>
 </section>
-
-<section id="diary" class="hidden">
-<h2>📖 Personal Diary</h2>
-<div class="card">
-<label>Date</label>
-<input type="date" id="diaryDate">
-<label>Write your thoughts</label>
-<textarea id="diaryText" placeholder="Write anything about your day..."></textarea>
-<button onclick="addDiary()">Save Diary</button>
-</div>
-<div id="diaryList"></div>
+<section id="outing" class="panel tab" hidden>
+<h2>Outing / Travel</h2><label>Date<input id="outingDate" type="date"></label><label>Where did you go?<input id="outingPlace" maxlength="100" placeholder="ठिकाण"></label><label>What did you do?<textarea id="outingText" rows="3"></textarea></label><button id="saveOuting">Save outing</button><p id="outingMsg" class="msg"></p>
 </section>
-
-<section id="goals" class="hidden">
-<h2>🎯 My Goals</h2>
-<div class="card">
-<input id="goalText" placeholder="Write your goal">
-<button onclick="addGoal()">Add Goal</button>
-</div>
-<div id="goalList"></div>
-</section>
-
-<section id="reports" class="hidden">
-<h2>📊 My Reports</h2>
-<div class="card">
-<h3>Financial Summary</h3>
-<p id="reportIncome"></p>
-<p id="reportExpense"></p>
-<p id="reportBalance"></p>
-</div>
-<div class="card">
-<h3>Attendance Summary</h3>
-<p id="reportAttendance"></p>
-</div>
-<div class="card">
-<h3>Travel Summary</h3>
-<p id="reportTravel"></p>
-</div>
-<button onclick="exportData()">Download My Backup</button>
-</section>
-
-<section id="profile" class="hidden">
-<h2>⚙️ Settings & Profile</h2>
-<div class="card">
-<h3>My Profile</h3>
-<input id="userName" placeholder="Your name">
-<button onclick="saveProfile()">Save Profile</button>
-<p id="profileName"></p>
-</div>
-<div class="card">
-<h3>Language</h3>
-<select id="language" onchange="changeLanguage()">
-<option value="English">English</option>
-<option value="मराठी">मराठी</option>
-</select>
-<p>More language support coming soon.</p>
-</div>
-<div class="card">
-<h3>My Data</h3>
-<p>Your information is saved in this browser on this device.</p>
-<button class="danger" onclick="clearData()">Delete All App Data</button>
-</div>
+<section id="history" class="panel tab" hidden><div class="topline"><h2>History</h2><button id="refreshBtn" class="secondary small">Refresh</button></div><div id="historyList"><p class="muted">Loading records…</p></div></section>
 </section>
 </main>
-
-<nav>
-<button class="active" onclick="show('home',this)">⌂<br>Home</button>
-<button onclick="show('attendance',this)">📅<br>Attend</button>
-<button onclick="show('money',this)">₹<br>Money</button>
-<button onclick="show('travel',this)">🚗<br>Travel</button>
-<button onclick="show('profile',this)">⚙<br>More</button>
-</nav>
-
-<script>
-const keys=['attendance','money','travel','diary','goals'];
-let db={};
-function load(){
-keys.forEach(k=>db[k]=JSON.parse(localStorage.getItem('ml365_'+k)||'[]'));
-}
-function save(k){
-localStorage.setItem('ml365_'+k,JSON.stringify(db[k]));
-}
-function el(id){return document.getElementById(id)}
-function today(){
-return new Date().toISOString().slice(0,10);
-}
-function initDates(){
-['attDate','moneyDate','travelDate','diaryDate'].forEach(id=>el(id).value=today());
-el('today').textContent=new Date().toLocaleDateString('en-IN',{dateStyle:'full'});
-}
-function show(id,btn){
-document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
-el(id).classList.remove('hidden');
-document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
-if(btn)btn.classList.add('active');
-render();
-}
-function moneySum(type){
-return db.money.filter(x=>x.type===type).reduce((s,x)=>s+Number(x.amount),0);
-}
-function markAttendance(){
-el('attDate').value=today();
-saveAttendance();
-}
-function saveAttendance(){
-let d=el('attDate').value;
-if(!d)return;
-db.attendance=db.attendance.filter(x=>x.date!==d);
-db.attendance.push({date:d,status:'Present'});
-save('attendance');render();
-}
-function addMoney(){
-let amount=Number(el('moneyAmount').value);
-if(!amount||amount<0)return alert('Enter a valid amount');
-db.money.push({type:el('moneyType').value,amount,note:el('moneyNote').value,date:el('moneyDate').value||today()});
-save('money');
-el('moneyAmount').value='';
-el('moneyNote').value='';
-render();
-}
-function addTravel(){
-if(!el('place').value.trim())return alert('Enter a place');
-db.travel.push({place:el('place').value,date:el('travelDate').value||today(),cost:Number(el('travelCost').value)||0,note:el('travelNote').value});
-save('travel');
-['place','travelCost','travelNote'].forEach(id=>el(id).value='');
-render();
-}
-function addDiary(){
-if(!el('diaryText').value.trim())return alert('Write something first');
-db.diary.push({date:el('diaryDate').value||today(),text:el('diaryText').value});
-save('diary');el('diaryText').value='';render();
-}
-function addGoal(){
-if(!el('goalText').value.trim())return;
-db.goals.push({text:el('goalText').value,done:false});
-save('goals');el('goalText').value='';render();
-}
-function removeItem(key,i){
-if(!confirm('Delete this record?'))return;
-db[key].splice(i,1);save(key);render();
-}
-function toggleGoal(i){
-db.goals[i].done=!db.goals[i].done;
-save('goals');render();
-}
-function listHTML(key,fn){
-return db[key].map((x,i)=>`<div class="item">${fn(x,i)} <button class="danger" onclick="removeItem('${key}',${i})">Delete</button></div>`).reverse().join('');
-}
-function render(){
-let income=moneySum('income'),expense=moneySum('expense');
-el('incomeTotal').textContent='₹'+income;
-el('expenseTotal').textContent='₹'+expense;
-el('balance').textContent='₹'+(income-expense);
-el('travelTotal').textContent=db.travel.length;
-let a=db.attendance.find(x=>x.date===today());
-el('todayAttendance').textContent=a?a.status:'Not marked';
-el('attendanceList').innerHTML=listHTML('attendance',x=>`${x.date} — ${x.status}`);
-el('moneyList').innerHTML=listHTML('money',x=>`${x.date} | ${x.type} | ₹${x.amount} | ${x.note}`);
-el('travelList').innerHTML=listHTML('travel',x=>`${x.date} | ${x.place} | ₹${x.cost}<br>${x.note}`);
-el('diaryList').innerHTML=listHTML('diary',x=>`${x.date}<br>${x.text}`);
-el('goalList').innerHTML=db.goals.map((x,i)=>`<div class="item"><label><input type="checkbox" style="width:auto" ${x.done?'checked':''} onchange="toggleGoal(${i})">${x.done?'✓ ':''}${x.text}</label><button class="danger" onclick="removeItem('goals',${i})">Delete</button></div>`).reverse().join('');
-el('reportIncome').textContent='Income: ₹'+income;
-el('reportExpense').textContent='Expenses: ₹'+expense;
-el('reportBalance').textContent='Balance: ₹'+(income-expense);
-el('reportAttendance').textContent='Present days: '+db.attendance.length;
-el('reportTravel').textContent='Total trips: '+db.travel.length+' | Travel expense: ₹'+db.travel.reduce((s,x)=>s+x.cost,0);
-}
-function saveProfile(){
-localStorage.setItem('ml365_name',el('userName').value);
-profile();
-alert('Profile saved!');
-}
-function profile(){
-el('userName').value=localStorage.getItem('ml365_name')||'';
-el('profileName').textContent='Welcome '+(localStorage.getItem('ml365_name')||'!');
-}
-function changeLanguage(){
-localStorage.setItem('ml365_language',el('language').value);
-alert('Language preference saved. Full translation will be added in a future update.');
-}
-function exportData(){
-let data={...db,name:localStorage.getItem('ml365_name')||''};
-let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-let a=document.createElement('a');
-a.href=URL.createObjectURL(blob);
-a.download='MY-LIFE-365-backup.json';
-a.click();
-URL.revokeObjectURL(a.href);
-}
-function clearData(){
-if(!confirm('Delete ALL your MY LIFE 365 data? This cannot be undone.'))return;
-keys.forEach(k=>localStorage.removeItem('ml365_'+k));
-localStorage.removeItem('ml365_name');
-load();profile();render();
-}
-load();initDates();profile();
-el('language').value=localStorage.getItem('ml365_language')||'English';
-render();
-</script>
-</body>
-</html>
-
+<footer>MY LIFE 365 · Your personal daily tracker</footer>
+<script type="module" src="app.js"></script>
+</body></html>
