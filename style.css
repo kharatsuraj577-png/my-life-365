@@ -334,3 +334,14 @@ main{position:relative;max-width:680px;margin:0 auto;padding:6px 16px 0}
   .kpis{grid-template-columns:repeat(2,1fr)}
   .user-chip{display:none}
 }
+/* MY LIFE 365 staff and record controls */
+.record-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.btn-danger{background:#8e2e3a;color:#fff;border:1px solid #b94a58}
+.btn-sm{padding:7px 10px;font-size:12px;min-height:32px}
+.staff-card{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.09)}
+.staff-card>div:first-child{display:grid;gap:5px;min-width:0}.staff-card small,.staff-plan small{display:block;color:var(--muted,#9ba8bf);font-size:12px;overflow-wrap:anywhere}
+.staff-plan{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:16px;padding:12px;border:1px solid rgba(212,175,55,.25);border-radius:14px}
+.plan-note{font-size:12px;color:#d8b75a;text-align:right}.staff-line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.delete-tools{display:grid;gap:10px;margin:18px 0;padding:14px;border:1px solid rgba(185,74,88,.35);border-radius:14px}
+#restoreNotice{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;background:rgba(46,130,88,.15);border-radius:10px}
+@media(max-width:600px){.staff-card{display:grid}.record-actions{justify-content:flex-start}.staff-plan{align-items:flex-start;flex-direction:column}.plan-note{text-align:left}.bottom-nav{overflow-x:auto}.bottom-nav button{white-space:nowrap;flex:0 0 auto}}
