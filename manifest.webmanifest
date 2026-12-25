@@ -11,11 +11,19 @@
   "dir": "auto",
   "background_color": "#081227",
   "theme_color": "#081227",
-  "categories": ["productivity"],
+  "categories": [
+    "productivity"
+  ],
   "icons": [
     {
       "src": "./my-life-365-icon-192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./my-life-365-icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
