@@ -1,6 +1,7 @@
+App.js
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, query, orderBy, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, query, orderBy, getDocs, serverTimestamp, doc, updateDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDDOGY4wn2YhtEkcH8jzbwlQADTp1NlVps",
@@ -316,19 +317,22 @@ const typeMeta = {
   income: { icon: "i-up", label: "Income" },
   expense: { icon: "i-down", label: "Expense" },
   work: { icon: "i-brief", label: "Work" },
-  outing: { icon: "i-pin", label: "Outing" }
+  outing: { icon: "i-pin", label: "Outing" },
+  employee: { icon: "i-brief", label: "Employee" },
+  employeeAttendance: { icon: "i-cal", label: "Staff attendance" },
+  employeeLedger: { icon: "i-up", label: "Staff money" }
 };
 function recordTitle(r) {
-  return r.type === "attendance" ? r.status : r.type === "income" ? "Income " + money(r.amount) : r.type === "expense" ? "Expense " + money(r.amount) : r.type === "work" ? "Work note" : "Outing: " + (r.place || "");
+  return r.type === "attendance" ? r.status : r.type === "income" ? "Income " + money(r.amount) : r.type === "expense" ? "Expense " + money(r.amount) : r.type === "work" ? "Work note" : r.type === "employee" ? "Employee: " + (r.name || "") : r.type === "employeeAttendance" ? (r.employeeName || "Staff") + " · " + r.status : r.type === "employeeLedger" ? (r.employeeName || "Staff") + " · " + (r.entryType || "Payment") : "Outing: " + (r.place || "");
 }
 function recordItem(r) {
   const meta = typeMeta[r.type] || { icon: "i-note", label: r.type || "record" };
   const variant = r.type === "attendance" ? (r.status || "").toLowerCase() : r.type;
   const detail = r.note || r.details || "";
-  const amount = r.type === "income" || r.type === "expense" ? `<b class="amt ${r.type}">${r.type === "income" ? "+" : "−"}${money(r.amount)}</b>` : "";
+  const amount = r.type === "income" || r.type === "expense" || r.type === "employeeLedger" ? `<b class="amt ${r.type === "employeeLedger" ? "expense" : r.type}">${r.type === "income" ? "+" : "−"}${money(r.amount)}</b>` : "";
   const title = r.type === "income" || r.type === "expense" ? (r.note || meta.label) : recordTitle(r);
   const sub = [prettyDate(r.date), r.type === "income" || r.type === "expense" ? meta.label : detail].filter(Boolean).join(" · ");
-  return `<article class="record"><span class="rec-icon ${escapeHtml(variant)}"><svg><use href="#${meta.icon}"/></svg></span><div class="rec-body"><strong>${escapeHtml(title)}</strong><span class="muted">${escapeHtml(sub)}</span></div>${amount}</article>`;
+  return `<article class="record"><span class="rec-icon ${escapeHtml(variant)}"><svg><use href="#${meta.icon}"/></svg></span><div class="rec-body"><strong>${escapeHtml(title)}</strong><span class="muted">${escapeHtml(sub)}</span></div>${amount}<div class="record-actions"><button class="btn btn-soft btn-sm" data-edit-record="${r.id}">Edit</button><button class="btn btn-danger btn-sm" data-delete-record="${r.id}">Delete</button></div></article>`;
 }
 const skeleton = n => `<div class="skel-list">${'<div class="skel-row"><i></i><span><b></b><b></b></span></div>'.repeat(n)}</div>`;
 const emptyState = (text, go, cta) => !loaded ? skeleton(3) : `<div class="empty"><svg><use href="#i-note"/></svg><p>${text}</p>${go ? `<button class="btn btn-soft btn-sm" data-go="${go}">${cta}</button>` : ""}</div>`;
@@ -352,7 +356,8 @@ function renderHistory() {
   const host = $("historyList");
   if (!records.length) { host.innerHTML = emptyState("अजून कोणतीही नोंद नाही."); return; }
   const q = $("historySearch").value.trim().toLowerCase();
-  const list = records.filter(r => (historyFilter === "all" || r.type === historyFilter) && (!q || [r.type, r.status, r.note, r.details, r.place, r.date, r.amount].join(" ").toLowerCase().includes(q)));
+  const dateFilter = $("historyDateFilter")?.value || "";
+  const list = records.filter(r => (historyFilter === "all" || r.type === historyFilter) && (!dateFilter || r.date === dateFilter) && (!q || [r.type, r.status, r.note, r.details, r.place, r.date, r.amount, r.employeeName, r.name, r.entryType].join(" ").toLowerCase().includes(q)));
   list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))); // newest date first; same-day keeps newest-saved first
   if (!list.length) { host.innerHTML = emptyState("या filter साठी नोंद सापडली नाही."); return; }
   const groups = new Map();
@@ -360,6 +365,132 @@ function renderHistory() {
   host.innerHTML = [...groups].map(([k, items]) => { const [y, m] = k.split("-").map(Number); const head = y && m ? monthName(y, m - 1) : "Undated"; return `<section class="hist-group"><h3>${head}<span>${items.length}</span></h3><div class="rec-list card flat">${items.map(recordItem).join("")}</div></section>`; }).join("");
 }
 $("historySearch").oninput = renderHistory;
+$("historyDateFilter").onchange = renderHistory;
 $("historyFilters").onclick = e => { const c = e.target.closest("[data-filter]"); if (!c) return; historyFilter = c.dataset.filter; $$("#historyFilters .chip").forEach(x => x.classList.toggle("active", x === c)); renderHistory(); };
+
+
+
+/* ---------- MY LIFE 365: staff, record controls and sharing ---------- */
+let lastDeletedRecord = null;
+const recordsRef = () => collection(db, "users", currentUser.uid, "records");
+const recordRef = id => doc(db, "users", currentUser.uid, "records", id);
+async function updateRecord(id, patch) {
+  if (!currentUser) return;
+  try { await updateDoc(recordRef(id), { ...patch, updatedAt: serverTimestamp() }); await loadRecords(); toast("Record updated ✓"); }
+  catch (e) { toast("Update failed: " + e.message); }
+}
+async function deleteOneRecord(id) {
+  const item = records.find(r => r.id === id); if (!item) return;
+  if (!confirm("हा record कायमचा delete करायचा आहे का?")) return;
+  try { lastDeletedRecord = { ...item }; await deleteDoc(recordRef(id)); await loadRecords(); showRestore(); toast("Record deleted"); }
+  catch (e) { toast("Delete failed: " + e.message); }
+}
+function showRestore() {
+  let host = document.getElementById("restoreNotice"); if (!host) return;
+  host.hidden = !lastDeletedRecord;
+}
+async function restoreLastRecord() {
+  if (!lastDeletedRecord || !currentUser) return;
+  try { const { id, ...data } = lastDeletedRecord; await addDoc(recordsRef(), { ...data, restoredAt: serverTimestamp(), createdAt: serverTimestamp() }); lastDeletedRecord = null; showRestore(); await loadRecords(); toast("Last deleted record restored ✓"); }
+  catch (e) { toast("Restore failed: " + e.message); }
+}
+document.addEventListener("click", async e => {
+  const del = e.target.closest("[data-delete-record]");
+  if (del) return deleteOneRecord(del.dataset.deleteRecord);
+  const edit = e.target.closest("[data-edit-record]");
+  if (edit) {
+    const r = records.find(x => x.id === edit.dataset.editRecord); if (!r) return;
+    const date = prompt("Date (YYYY-MM-DD)", r.date || ""); if (date === null) return;
+    const patch = { date };
+    if (r.type === "attendance" || r.type === "employeeAttendance") { const v = prompt("Status", r.status || "Present"); if (v === null) return; patch.status = v; }
+    else if (r.type === "income" || r.type === "expense" || r.type === "employeeLedger") { const v = prompt("Amount (₹)", String(r.amount || "")); if (v === null) return; const n = Number(v); if (!(n >= 0)) return toast("Invalid amount"); patch.amount = n; const note = prompt("Details", r.note || r.details || ""); if (note === null) return; if (r.type === "employeeLedger") patch.details = note; else patch.note = note; }
+    else if (r.type === "work") { const v = prompt("Work details", r.details || ""); if (v === null) return; patch.details = v; }
+    else if (r.type === "outing") { const v = prompt("Place", r.place || ""); if (v === null) return; patch.place = v; const d = prompt("Details", r.details || ""); if (d === null) return; patch.details = d; }
+    else if (r.type === "employee") { const v = prompt("Employee name", r.name || ""); if (v === null) return; patch.name = v.trim(); const salary = prompt("Monthly salary (₹)", String(r.salary || 0)); if (salary === null) return; patch.salary = Number(salary) || 0; }
+    await updateRecord(r.id, patch);
+  }
+});
+
+async function deleteRecordsByDate(date) {
+  const matches = records.filter(r => r.date === date);
+  if (!matches.length) return toast("या तारखेला records नाहीत.");
+  if (!confirm(`${date} या तारखेचे ${matches.length} records delete करायचे?`)) return;
+  try { const batch = writeBatch(db); matches.forEach(r => batch.delete(recordRef(r.id))); await batch.commit(); lastDeletedRecord = matches.length === 1 ? { ...matches[0] } : null; await loadRecords(); toast(matches.length === 1 ? "Deleted. Restore available." : "Date records deleted. Multi-record restore सध्या उपलब्ध नाही."); showRestore(); }
+  catch (e) { toast("Delete failed: " + e.message); }
+}
+async function deleteAllRecords() {
+  if (!records.length) return toast("Delete करण्यासाठी records नाहीत.");
+  if (!confirm(`सर्व ${records.length} records कायमचे delete करायचे? ही कृती परत घेता येणार नाही.`)) return;
+  try { for (let i=0;i<records.length;i+=450) { const batch=writeBatch(db); records.slice(i,i+450).forEach(r=>batch.delete(recordRef(r.id))); await batch.commit(); } lastDeletedRecord=null; await loadRecords(); toast("All records deleted"); showRestore(); }
+  catch (e) { toast("Delete failed: " + e.message); }
+}
+
+function staffList() { return records.filter(r => r.type === "employee" && r.active !== false); }
+function renderStaff() {
+  const host = document.getElementById("employeeList"); if (!host) return;
+  const staff = staffList();
+  host.innerHTML = staff.length ? staff.map(emp => {
+    const att = records.filter(r => r.type === "employeeAttendance" && r.employeeId === emp.id);
+    const led = records.filter(r => r.type === "employeeLedger" && r.employeeId === emp.id);
+    const paid = led.filter(r => r.entryType === "salaryPaid").reduce((a,r)=>a+(+r.amount||0),0);
+    const adv = led.filter(r => r.entryType === "advance").reduce((a,r)=>a+(+r.amount||0),0);
+    return `<article class="staff-card"><div><b>${escapeHtml(emp.name)}</b><small>${escapeHtml(emp.mobile||"No mobile")} · Salary ${money(emp.salary||0)}</small><small>Attendance: ${att.length} · Advance: ${money(adv)} · Salary paid: ${money(paid)}</small></div><div class="record-actions"><button class="btn btn-soft btn-sm" data-emp-att="${emp.id}">Attendance</button><button class="btn btn-soft btn-sm" data-emp-pay="${emp.id}">Money</button><button class="btn btn-soft btn-sm" data-emp-report="${emp.id}">Report</button><button class="btn btn-soft btn-sm" data-emp-edit="${emp.id}">Edit</button><button class="btn btn-danger btn-sm" data-emp-delete="${emp.id}">Delete</button></div></article>`;
+  }).join("") : '<p class="muted">अजून कर्मचारी जोडलेला नाही.</p>';
+  const count = document.getElementById("employeeCount"); if(count) count.textContent = `${staff.length}/2 Free employees`;
+  const search = document.getElementById("employeeSearch");
+  if(search && search.value.trim()) { const q=search.value.trim().toLowerCase(); [...host.children].forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(q)); }
+  renderEmployeeReport();
+}
+async function addEmployee() {
+  const name = document.getElementById("employeeName").value.trim();
+  const mobile = document.getElementById("employeeMobile").value.trim();
+  const salary = Number(document.getElementById("employeeSalary").value);
+  const joinDate = document.getElementById("employeeJoinDate").value;
+  if (!name || !(salary >= 0) || !joinDate) return toast("नाव, पगार आणि joining date भरा.");
+  if (staffList().length >= 2) return toast("Free plan मध्ये जास्तीत जास्त 2 employees. Premium verification नंतर unlimited.");
+  try { await addDoc(recordsRef(), { type:"employee", name, mobile, salary, joinDate, active:true, createdAt:serverTimestamp() }); ["employeeName","employeeMobile","employeeSalary"].forEach(id=>document.getElementById(id).value=""); await loadRecords(); toast("Employee added ✓"); }
+  catch(e){ toast("Employee save failed: "+e.message); }
+}
+function renderEmployeeReport() {
+  const host=document.getElementById("employeeReport"); if(!host) return;
+  const empId=document.getElementById("employeeReportSelect")?.value;
+  if(!empId){ host.innerHTML='<p class="muted">Employee निवडून report पहा.</p>'; return; }
+  const emp=records.find(r=>r.id===empId); if(!emp) return;
+  const from=document.getElementById("employeeFrom")?.value||"0000-01-01", to=document.getElementById("employeeTo")?.value||"9999-12-31";
+  const list=records.filter(r=>r.employeeId===empId && r.date>=from && r.date<=to);
+  const present=list.filter(r=>r.type==="employeeAttendance"&&r.status==="Present").length;
+  const half=list.filter(r=>r.type==="employeeAttendance"&&r.status==="Half-day").length;
+  const absent=list.filter(r=>r.type==="employeeAttendance"&&r.status==="Absent").length;
+  const leave=list.filter(r=>r.type==="employeeAttendance"&&r.status==="Leave").length;
+  const adv=list.filter(r=>r.type==="employeeLedger"&&r.entryType==="advance").reduce((a,r)=>a+(+r.amount||0),0);
+  const paid=list.filter(r=>r.type==="employeeLedger"&&r.entryType==="salaryPaid").reduce((a,r)=>a+(+r.amount||0),0);
+  const repaid=list.filter(r=>r.type==="employeeLedger"&&r.entryType==="repayment").reduce((a,r)=>a+(+r.amount||0),0);
+  host.innerHTML=`<h3>${escapeHtml(emp.name)} — Employee Report</h3><p>Present: ${present} · Half-day: ${half} · Absent: ${absent} · Leave: ${leave}</p><p>Advance: ${money(adv)} · Repayment: ${money(repaid)} · Salary paid: ${money(paid)}</p><p>Salary pending (simple estimate): ${money(Math.max(0,(+emp.salary||0)-paid))}</p><div class="rec-list">${list.map(r=>`<div class="staff-line"><span>${escapeHtml(r.date||"")} · ${escapeHtml(r.status||r.entryType||"")}</span><b>${r.amount?money(r.amount):""}</b></div>`).join("")||"No records in this date range."}</div>`;
+}
+document.getElementById("addEmployeeBtn")?.addEventListener("click", addEmployee);
+document.getElementById("employeeSearch")?.addEventListener("input", renderStaff);
+document.getElementById("employeeReportSelect")?.addEventListener("change", renderEmployeeReport);
+document.getElementById("employeeFrom")?.addEventListener("change", renderEmployeeReport);
+document.getElementById("employeeTo")?.addEventListener("change", renderEmployeeReport);
+document.getElementById("employeeReportSelect")?.addEventListener("focus", e=>{const v=e.target.value;e.target.innerHTML='<option value="">Select employee</option>'+records.filter(x=>x.type==="employee").map(x=>`<option value="${x.id}">${escapeHtml(x.name)}${x.active===false?" (Inactive)":""}</option>`).join("");e.target.value=v;});
+document.addEventListener("click", async e=>{
+  const b=e.target.closest("[data-emp-att],[data-emp-pay],[data-emp-edit],[data-emp-delete],[data-emp-report]"); if(!b)return;
+  const emp=records.find(r=>r.id===(b.dataset.empAtt||b.dataset.empPay||b.dataset.empEdit||b.dataset.empDelete||b.dataset.empReport)); if(!emp)return;
+  if(b.dataset.empEdit!==undefined){const name=prompt("Employee name",emp.name);if(name===null)return;const salary=prompt("Monthly salary",String(emp.salary||0));if(salary===null)return;await updateRecord(emp.id,{name:name.trim(),salary:Number(salary)||0});}
+  if(b.dataset.empDelete!==undefined){if(!confirm(`${emp.name} ला inactive करायचे? जुने records तसेच राहतील.`))return;await updateRecord(emp.id,{active:false});}
+  if(b.dataset.empAtt!==undefined){const date=prompt("Attendance date (YYYY-MM-DD)",today);if(!date)return;const status=prompt("Present / Absent / Half-day / Leave","Present");if(!["Present","Absent","Half-day","Leave"].includes(status))return toast("Invalid status");await addDoc(recordsRef(),{type:"employeeAttendance",employeeId:emp.id,employeeName:emp.name,status,date,createdAt:serverTimestamp()});await loadRecords();}
+  if(b.dataset.empPay!==undefined){const entryType=prompt("advance / repayment / salaryPaid","advance");if(!["advance","repayment","salaryPaid"].includes(entryType))return toast("Invalid entry type");const amount=Number(prompt("Amount (₹)","0"));if(!(amount>0))return toast("Invalid amount");const date=prompt("Date (YYYY-MM-DD)",today);if(!date)return;const details=prompt("Details","")||"";await addDoc(recordsRef(),{type:"employeeLedger",employeeId:emp.id,employeeName:emp.name,entryType,amount,date,details,createdAt:serverTimestamp()});await loadRecords();}
+  if(b.dataset.empReport!==undefined){const sel=document.getElementById("employeeReportSelect");sel.innerHTML='<option value="">Select employee</option>'+records.filter(x=>x.type==="employee").map(x=>`<option value="${x.id}">${escapeHtml(x.name)}${x.active===false?" (Inactive)":""}</option>`).join("");sel.value=emp.id;renderEmployeeReport();document.getElementById("employeeReport").scrollIntoView({behavior:"smooth"});}
+});
+
+// Deletion tools and one-record restore. Multi-record bulk restore is deliberately not offered.
+document.getElementById("deleteDateBtn")?.addEventListener("click",()=>{const d=document.getElementById("deleteDateInput").value;if(!d)return toast("Date निवडा.");deleteRecordsByDate(d);});
+document.getElementById("deleteAllBtn")?.addEventListener("click",deleteAllRecords);
+document.getElementById("restoreBtn")?.addEventListener("click",restoreLastRecord);
+document.getElementById("shareAppBtn")?.addEventListener("click",async()=>{const data={title:"MY LIFE 365",text:"MY LIFE 365 — Your Life. Your Records. Your Control.",url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.url);toast("App link copied ✓");}}catch(e){if(e.name!=="AbortError")toast("Share not available on this device.");}});
+
+// Replace renderAll wrapper after initial declarations are loaded.
+const previousRenderAll = renderAll;
+renderAll = function(){ previousRenderAll(); renderStaff(); showRestore(); };
 
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
